@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "defaults": {
+    "image_format": "png",
+    "frame_filename": "{frame:02d}",
+    "export_gif": false,
+    "gif_name": "preview.gif"
+  },
+  "regions": [
+    {
+      "name": "Idle",
+      "x": 473,
+      "y": 71,
+      "width": 80,
+      "height": 79,
+      "frame_count": 8
+    },
+    {
+      "name": "Run",
+      "x": 649,
+      "y": 69,
+      "width": 92,
+      "height": 84,
+      "frame_count": 6
+    },
+    {
+      "name": "Defense",
+      "x": 844,
+      "y": 75,
+      "width": 81,
+      "height": 76,
+      "frame_count": 6
+    },
+    {
+      "name": "Attack",
+      "x": 1010,
+      "y": 71,
+      "width": 130,
+      "height": 85,
+      "frame_count": 8
+    },
+    {
+      "name": "Icon",
+      "x": 308,
+      "y": 60,
+      "width": 132,
+      "height": 143,
+      "frame_count": 1
+    }
+  ]
+}
