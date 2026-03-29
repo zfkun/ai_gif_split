@@ -149,5 +149,50 @@
         "frame_count": 1
       }
     ]
+  },
+  {
+    "input": "tmp\\Harpon Fish.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": [
+      {
+        "name": "Idle",
+        "x": 451,
+        "y": 57,
+        "width": 104,
+        "height": 95,
+        "frame_count": 24
+      },
+      {
+        "name": "Run",
+        "x": 599,
+        "y": 56,
+        "width": 116,
+        "height": 102,
+        "frame_count": 24
+      },
+      {
+        "name": "Attack",
+        "x": 739,
+        "y": 24,
+        "width": 414,
+        "height": 142,
+        "frame_count": 24
+      },
+      {
+        "name": "Icon",
+        "x": 303,
+        "y": 42,
+        "width": 140,
+        "height": 148,
+        "frame_count": 1
+      }
+    ]
   }
 ]

@@ -65,6 +65,7 @@ The selector uses tabs for multi-project editing:
 - Tabs with no regions are still saved; the CLI skips those empty projects at execution time
 - Tab titles show current region counts, and empty projects are marked explicitly
 - `Prev Tab`, `Next Tab`, and `Remove Current Tab` help manage multi-project sessions
+- `Add GIFs` and `Add Folder` let you append more inputs without restarting the selector
 - Saving warns when some tabs are still empty and asks for confirmation
 - `Project Defaults` lets each tab edit its own `frame_filename`, `export_gif`, `gif_name`, and `gif_frame_mode`
 

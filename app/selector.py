@@ -404,6 +404,10 @@ class RegionSelectorApp:
         project_nav.pack(fill=tk.X, pady=(12, 0))
         tk.Button(project_nav, text="Prev Tab", command=self.prev_tab).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
         tk.Button(project_nav, text="Next Tab", command=self.next_tab).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 0))
+        project_add = tk.Frame(side)
+        project_add.pack(fill=tk.X, pady=(8, 0))
+        tk.Button(project_add, text="Add GIFs", command=self.add_gifs).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
+        tk.Button(project_add, text="Add Folder", command=self.add_folder).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 0))
         tk.Button(side, text="Project Defaults", command=self.edit_project_defaults).pack(fill=tk.X, pady=(8, 0))
         tk.Button(side, text="Remove Current Tab", command=self.remove_current_project).pack(fill=tk.X, pady=(8, 0))
         tk.Label(side, text="Regions").pack(anchor="w", pady=(12, 4))
@@ -462,46 +466,51 @@ class RegionSelectorApp:
             return candidate
         return (self.output_path.parent / candidate).resolve()
 
-    def _load_existing_projects(self) -> None:
+    def _saved_projects_by_input(self) -> dict[Path, object]:
         if self.output_path is None or not self.output_path.exists():
-            return
-
+            return {}
         saved_projects = load_project_configs(self.output_path)
         by_input: dict[Path, object] = {}
         for item in saved_projects:
             if item.input_path is None:
                 continue
             by_input[self._resolve_saved_input(Path(item.input_path))] = item
+        return by_input
 
+    def _apply_saved_project(self, project: ProjectState, saved: object) -> None:
+        project.output_defaults = {
+            "image_format": saved.defaults.image_format,
+            "frame_filename": saved.defaults.frame_filename,
+            "export_gif": saved.defaults.export_gif,
+            "gif_name": saved.defaults.gif_name,
+            "gif_frame_mode": saved.defaults.gif_frame_mode,
+        }
+        project.regions = []
+        for region in saved.regions:
+            frame_count = project.total_frames if region.frame_count is None else max(1, min(region.frame_count, project.total_frames))
+            x = max(0, min(region.x, project.source_image.width - 1))
+            y = max(0, min(region.y, project.source_image.height - 1))
+            width = max(1, min(region.width, project.source_image.width - x))
+            height = max(1, min(region.height, project.source_image.height - y))
+            project.regions.append(
+                RegionDraft(
+                    name=region.name,
+                    x=x,
+                    y=y,
+                    width=width,
+                    height=height,
+                    frame_count=frame_count,
+                )
+            )
+        project.selected = 0 if project.regions else None
+
+    def _load_existing_projects(self) -> None:
+        by_input = self._saved_projects_by_input()
         for project in self.projects:
             saved = by_input.get(project.input_path.resolve())
             if saved is None:
                 continue
-            project.output_defaults = {
-                "image_format": saved.defaults.image_format,
-                "frame_filename": saved.defaults.frame_filename,
-                "export_gif": saved.defaults.export_gif,
-                "gif_name": saved.defaults.gif_name,
-                "gif_frame_mode": saved.defaults.gif_frame_mode,
-            }
-            project.regions = []
-            for region in saved.regions:
-                frame_count = project.total_frames if region.frame_count is None else max(1, min(region.frame_count, project.total_frames))
-                x = max(0, min(region.x, project.source_image.width - 1))
-                y = max(0, min(region.y, project.source_image.height - 1))
-                width = max(1, min(region.width, project.source_image.width - x))
-                height = max(1, min(region.height, project.source_image.height - y))
-                project.regions.append(
-                    RegionDraft(
-                        name=region.name,
-                        x=x,
-                        y=y,
-                        width=width,
-                        height=height,
-                        frame_count=frame_count,
-                    )
-                )
-            project.selected = 0 if project.regions else None
+            self._apply_saved_project(project, saved)
 
     def _on_tab_change(self, _event: tk.Event) -> None:
         next_index = int(self.notebook.index(self.notebook.select()))
@@ -562,6 +571,68 @@ class RegionSelectorApp:
     def next_tab(self) -> None:
         if self.active_project_index < len(self.projects) - 1:
             self._switch_tab(self.active_project_index + 1)
+
+    def add_gifs(self) -> None:
+        chosen = filedialog.askopenfilenames(
+            title="Add GIF files",
+            filetypes=[("GIF files", "*.gif"), ("All files", "*.*")],
+        )
+        if not chosen:
+            return
+        self._add_project_inputs([Path(path) for path in chosen])
+
+    def add_folder(self) -> None:
+        chosen = filedialog.askdirectory(title="Add folder containing GIF files")
+        if not chosen:
+            return
+        self._add_project_inputs([Path(chosen)])
+
+    def _add_project_inputs(self, raw_paths: list[Path]) -> None:
+        expanded = _expand_input_paths(raw_paths)
+        existing = {project.input_path.resolve() for project in self.projects}
+        saved_by_input = self._saved_projects_by_input()
+        added = 0
+        duplicate_names: list[str] = []
+        first_new_index: int | None = None
+
+        for path in expanded:
+            resolved = path.resolve()
+            if resolved in existing:
+                duplicate_names.append(path.name)
+                continue
+            project = self._build_project_state(resolved)
+            saved = saved_by_input.get(resolved)
+            if saved is not None:
+                self._apply_saved_project(project, saved)
+            self.projects.append(project)
+            existing.add(resolved)
+            added += 1
+            if first_new_index is None:
+                first_new_index = len(self.projects) - 1
+            frame = tk.Frame(self.notebook)
+            self.notebook.add(frame, text="")
+            self.tab_frames.append(frame)
+
+        if added == 0:
+            if duplicate_names:
+                messagebox.showinfo(
+                    "No New GIFs",
+                    "All selected GIFs are already open.\n\n" + "\n".join(f"- {name}" for name in duplicate_names),
+                    parent=self.root,
+                )
+            return
+
+        self._refresh_tab_titles()
+        self._refresh_info()
+        if first_new_index is not None:
+            self._switch_tab(first_new_index)
+
+        if duplicate_names:
+            messagebox.showinfo(
+                "Some GIFs Were Skipped",
+                "These GIFs were already open and were skipped:\n\n" + "\n".join(f"- {name}" for name in duplicate_names),
+                parent=self.root,
+            )
 
     def remove_current_project(self) -> None:
         if len(self.projects) == 1:
