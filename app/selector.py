@@ -81,6 +81,7 @@ class ProjectState:
     selected: int | None
     undo_stack: list[HistoryState]
     redo_stack: list[HistoryState]
+    dirty: bool
 
 
 class RegionMetadataDialog:
@@ -245,6 +246,7 @@ class RegionSelectorApp:
         if not self.projects:
             raise ValueError("No GIF files were provided.")
         self.active_project_index = 0
+        self.global_dirty = False
         self._restore_project_state(self.projects[0])
         self.pending_history: HistoryState | None = None
         self.image_id: int | None = None
@@ -266,6 +268,7 @@ class RegionSelectorApp:
         self._load_existing_projects()
         self._restore_project_state(self.projects[self.active_project_index])
         self._build()
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.update_idletasks()
         self._center_preview()
         self._refresh_list()
@@ -312,6 +315,7 @@ class RegionSelectorApp:
             selected=None,
             undo_stack=[],
             redo_stack=[],
+            dirty=False,
         )
 
     @staticmethod
@@ -372,9 +376,35 @@ class RegionSelectorApp:
         self.undo_stack = list(project.undo_stack)
         self.redo_stack = list(project.redo_stack)
 
+    def _has_unsaved_changes(self) -> bool:
+        return self.global_dirty or any(project.dirty for project in self.projects)
+
+    def _mark_project_dirty(self, index: int | None = None) -> None:
+        target = self.active_project_index if index is None else index
+        if 0 <= target < len(self.projects):
+            self.projects[target].dirty = True
+        self._refresh_tab_titles()
+        self._refresh_info()
+        self._set_title()
+
+    def _mark_global_dirty(self) -> None:
+        self.global_dirty = True
+        self._refresh_tab_titles()
+        self._refresh_info()
+        self._set_title()
+
+    def _clear_saved_state(self) -> None:
+        self.global_dirty = False
+        for project in self.projects:
+            project.dirty = False
+        self._refresh_tab_titles()
+        self._refresh_info()
+        self._set_title()
+
     def _set_title(self) -> None:
+        unsaved = " [Unsaved]" if self._has_unsaved_changes() else ""
         self.root.title(
-            f"GIF Region Selector - {self.input_path.name} ({self.active_project_index + 1}/{len(self.projects)})"
+            f"GIF Region Selector{unsaved} - {self.input_path.name} ({self.active_project_index + 1}/{len(self.projects)})"
         )
 
     def _get_preview(self, zoom: int) -> tuple[Image.Image, ImageTk.PhotoImage]:
@@ -515,6 +545,7 @@ class RegionSelectorApp:
             if saved is None:
                 continue
             self._apply_saved_project(project, saved)
+            project.dirty = False
 
     def _on_tab_change(self, _event: tk.Event) -> None:
         next_index = int(self.notebook.index(self.notebook.select()))
@@ -547,16 +578,20 @@ class RegionSelectorApp:
             return
         for index, project in enumerate(self.projects):
             region_count = len(self.regions) if index == self.active_project_index else len(project.regions)
+            dirty_prefix = "* " if project.dirty else ""
             suffix = " (empty)" if region_count == 0 else f" [{region_count}]"
-            self.notebook.tab(index, text=f"{project.input_path.name}{suffix}")
+            self.notebook.tab(index, text=f"{dirty_prefix}{project.input_path.name}{suffix}")
 
     def _refresh_project_info(self) -> None:
         empty_count = sum(1 for project in self.projects if not project.regions)
+        dirty_count = sum(1 for project in self.projects if project.dirty)
         self.project_info.configure(
             text=(
                 f"Project: {self.active_project_index + 1} / {len(self.projects)}\n"
                 f"Total Projects: {len(self.projects)}\n"
                 f"Empty Projects: {empty_count}\n"
+                f"Unsaved Projects: {dirty_count}\n"
+                f"Session Dirty: {'yes' if self._has_unsaved_changes() else 'no'}\n"
                 f"Defaults: {self.output_defaults['frame_filename']} | "
                 f"GIF={'on' if self.output_defaults['export_gif'] else 'off'} | "
                 f"Mode={self.output_defaults['gif_frame_mode']}"
@@ -598,6 +633,7 @@ class RegionSelectorApp:
         self._redraw()
         self._set_title()
         self.notebook.select(new_index)
+        self._mark_global_dirty()
 
     def add_gifs(self) -> None:
         chosen = filedialog.askopenfilenames(
@@ -651,6 +687,7 @@ class RegionSelectorApp:
 
         self._refresh_tab_titles()
         self._refresh_info()
+        self._mark_global_dirty()
         if first_new_index is not None:
             self._switch_tab(first_new_index)
 
@@ -688,6 +725,7 @@ class RegionSelectorApp:
         self._redraw()
         self._set_title()
         self.notebook.select(next_index)
+        self._mark_global_dirty()
 
     def edit_project_defaults(self) -> None:
         result = ProjectDefaultsDialog(self.root, self.output_defaults).show()
@@ -695,7 +733,7 @@ class RegionSelectorApp:
             return
         self.output_defaults = result
         self.projects[self.active_project_index].output_defaults = dict(result)
-        self._refresh_info()
+        self._mark_project_dirty()
 
     def _bind_edit_keys(self, widget: tk.Misc) -> None:
         widget.bind("<Up>", lambda e: self._nudge_selected(0, -1))
@@ -954,6 +992,7 @@ class RegionSelectorApp:
             )
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        self._clear_saved_state()
         messagebox.showinfo("Saved", f"Config saved to:\n{target}")
 
     @staticmethod
@@ -1245,6 +1284,7 @@ class RegionSelectorApp:
     def _record_history(self) -> None:
         self.undo_stack.append(self._snapshot())
         self.redo_stack.clear()
+        self._mark_project_dirty()
 
     def _snapshot(self) -> HistoryState:
         return HistoryState(
@@ -1276,6 +1316,7 @@ class RegionSelectorApp:
         if changed:
             self.undo_stack.append(self.pending_history)
             self.redo_stack.clear()
+            self._mark_project_dirty()
         self.pending_history = None
 
     def _undo(self) -> str | None:
@@ -1283,6 +1324,7 @@ class RegionSelectorApp:
             return None
         self.redo_stack.append(self._snapshot())
         self._restore(self.undo_stack.pop())
+        self._mark_project_dirty()
         return "break"
 
     def _redo(self) -> str | None:
@@ -1290,6 +1332,7 @@ class RegionSelectorApp:
             return None
         self.undo_stack.append(self._snapshot())
         self._restore(self.redo_stack.pop())
+        self._mark_project_dirty()
         return "break"
 
     def _nudge_selected(self, dx: int, dy: int) -> str | None:
@@ -1402,6 +1445,16 @@ class RegionSelectorApp:
             if candidate not in existing:
                 return candidate
             suffix += 1
+
+    def _on_close(self) -> None:
+        if self._has_unsaved_changes():
+            if not messagebox.askyesno(
+                "Unsaved Changes",
+                "There are unsaved changes. Close the selector anyway?",
+                parent=self.root,
+            ):
+                return
+        self.root.destroy()
 
 
 def create_root() -> tk.Tk:

@@ -69,6 +69,8 @@ The selector uses tabs for multi-project editing:
 - `Add GIFs` and `Add Folder` let you append more inputs without restarting the selector
 - Saving warns when some tabs are still empty and asks for confirmation
 - `Project Defaults` lets each tab edit its own `frame_filename`, `export_gif`, `gif_name`, and `gif_frame_mode`
+- Dirty tabs are marked with `*`, and the window title also shows when the session has unsaved changes
+- Closing the selector with unsaved changes asks for confirmation
 
 If `--output` already exists, the selector loads that file and restores matching project tabs by `input`.
 When reopening an existing config, the selector preserves each project's original `defaults` block on save.
