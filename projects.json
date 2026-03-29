@@ -1,0 +1,153 @@
+[
+  {
+    "input": "tmp\\Skull.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": [
+      {
+        "name": "Idle",
+        "x": 473,
+        "y": 71,
+        "width": 80,
+        "height": 79,
+        "frame_count": 8
+      },
+      {
+        "name": "Run",
+        "x": 649,
+        "y": 69,
+        "width": 92,
+        "height": 84,
+        "frame_count": 6
+      },
+      {
+        "name": "Defense",
+        "x": 844,
+        "y": 75,
+        "width": 81,
+        "height": 76,
+        "frame_count": 6
+      },
+      {
+        "name": "Attack",
+        "x": 1010,
+        "y": 71,
+        "width": 130,
+        "height": 85,
+        "frame_count": 8
+      },
+      {
+        "name": "Icon",
+        "x": 308,
+        "y": 60,
+        "width": 132,
+        "height": 143,
+        "frame_count": 1
+      }
+    ]
+  },
+  {
+    "input": "tmp\\Paddle Fish.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": [
+      {
+        "name": "Idle",
+        "x": 531,
+        "y": 67,
+        "width": 120,
+        "height": 89,
+        "frame_count": 8
+      },
+      {
+        "name": "Run",
+        "x": 720,
+        "y": 72,
+        "width": 126,
+        "height": 85,
+        "frame_count": 6
+      },
+      {
+        "name": "Attack",
+        "x": 898,
+        "y": 28,
+        "width": 163,
+        "height": 133,
+        "frame_count": 8
+      },
+      {
+        "name": "Icon",
+        "x": 337,
+        "y": 48,
+        "width": 183,
+        "height": 138,
+        "frame_count": 1
+      }
+    ]
+  },
+  {
+    "input": "tmp\\Troll_02.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:03d}",
+      "export_gif": true,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": [
+      {
+        "name": "Idle",
+        "x": 391,
+        "y": 6,
+        "width": 188,
+        "height": 229,
+        "frame_count": 10
+      },
+      {
+        "name": "Run",
+        "x": 653,
+        "y": 2,
+        "width": 234,
+        "height": 231,
+        "frame_count": 8
+      },
+      {
+        "name": "Dead",
+        "x": 915,
+        "y": 1,
+        "width": 290,
+        "height": 256,
+        "frame_count": 17
+      },
+      {
+        "name": "Attack",
+        "x": 444,
+        "y": 242,
+        "width": 716,
+        "height": 250,
+        "frame_count": 12
+      },
+      {
+        "name": "Icon",
+        "x": 185,
+        "y": 17,
+        "width": 191,
+        "height": 226,
+        "frame_count": 1
+      }
+    ]
+  }
+]

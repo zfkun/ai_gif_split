@@ -1,31 +1,34 @@
-{
-  "version": 1,
-  "defaults": {
-    "image_format": "png",
-    "frame_filename": "{frame:06d}",
-    "export_gif": false,
-    "gif_name": "result.gif",
-    "gif_frame_mode": "composited"
-  },
-  "regions": [
-    {
-      "name": "head",
-      "x": 10,
-      "y": 20,
-      "width": 80,
-      "height": 60,
-      "frame_count": 24,
-      "frame_filename": "head_{frame:04d}",
-      "export_gif": true,
-      "gif_name": "head.gif"
+[
+  {
+    "input": "./demo.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
     },
-    {
-      "name": "hand",
-      "x": 120,
-      "y": 40,
-      "width": 50,
-      "height": 70,
-      "frame_filename": "hand_{frame:06d}"
-    }
-  ]
-}
+    "regions": [
+      {
+        "name": "head",
+        "x": 10,
+        "y": 20,
+        "width": 80,
+        "height": 60,
+        "frame_count": 24,
+        "frame_filename": "head_{frame:04d}",
+        "export_gif": true,
+        "gif_name": "head.gif"
+      },
+      {
+        "name": "hand",
+        "x": 120,
+        "y": 40,
+        "width": 50,
+        "height": 70,
+        "frame_filename": "hand_{frame:06d}"
+      }
+    ]
+  }
+]

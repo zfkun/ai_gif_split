@@ -18,37 +18,59 @@ Split one GIF into multiple region-specific frame directories, with optional per
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python -m app.main --input .\demo.gif --regions .\examples\regions.sample.json --output .\output
+python -m app.main --input .\examples\regions.sample.json --output .\output
 ```
 
 Enable default GIF export:
 
 ```bash
-python -m app.main --input .\demo.gif --regions .\examples\regions.sample.json --output .\output --export-gif
+python -m app.main --input .\examples\regions.sample.json --output .\output --export-gif
 ```
 
 Print execution details:
 
 ```bash
-python -m app.main --input .\demo.gif --regions .\examples\regions.sample.json --output .\output --verbose
+python -m app.main --input .\examples\regions.sample.json --output .\output --verbose
 ```
+
+Process multiple GIF projects from one config file:
+
+```bash
+python -m app.main --input .\projects.json --output .\batch_output
+```
+
+If the config file contains multiple project entries, each input GIF will be written to its own subdirectory under `batch_output`.
 
 Use raw GIF frames instead of composited frames:
 
 ```bash
-python -m app.main --input .\demo.gif --regions .\examples\regions.sample.json --output .\output --gif-frame-mode raw
+python -m app.main --input .\examples\regions.sample.json --output .\output --gif-frame-mode raw
 ```
 
 ## Selector UI
 
-To create `regions.json` visually from the first GIF frame:
+To create or edit a project config visually:
 
 ```bash
-python -m app.select_regions --input .\demo.gif --output .\regions.json
+python -m app.select_regions --input .\demo.gif .\other.gif --output .\projects.json
 ```
 
-If `--output` already exists, the selector loads that file and opens in edit mode with the existing regions pre-populated.
-When reopening an existing config, the selector preserves the file's original `defaults` block on save.
+You can also pass directories to `--input`; the selector will load all `.gif` files in them.
+
+The selector uses tabs for multi-project editing:
+
+- One tab per input GIF
+- Switching tabs swaps the canvas and the region list together
+- Saving writes a JSON array, one item per tab/project
+- Tabs with no regions are still saved; the CLI skips those empty projects at execution time
+- Tab titles show current region counts, and empty projects are marked explicitly
+- `Prev Tab`, `Next Tab`, and `Remove Current Tab` help manage multi-project sessions
+- Saving warns when some tabs are still empty and asks for confirmation
+- `Project Defaults` lets each tab edit its own `frame_filename`, `export_gif`, `gif_name`, and `gif_frame_mode`
+
+If `--output` already exists, the selector loads that file and restores matching project tabs by `input`.
+When reopening an existing config, the selector preserves each project's original `defaults` block on save.
+The saved config stores each project's source GIF path in its own `input` field.
 
 The selector supports:
 
@@ -65,6 +87,8 @@ If the selector reports missing `tkinter` or `ImageTk`, your Python build does n
 ## Config Format
 
 See [examples/regions.sample.json](examples/regions.sample.json).
+
+The config file is a JSON array. Each array item describes one GIF project.
 
 Each region can override:
 

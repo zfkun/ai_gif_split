@@ -29,7 +29,6 @@ class ValidatorTests(unittest.TestCase):
         ]
         options = RunOptions(
             input_path=Path("in.gif"),
-            regions_path=Path("regions.json"),
             output_dir=Path("out"),
             default_frame_filename="global_{frame:02d}",
             default_export_gif=False,
@@ -47,7 +46,6 @@ class ValidatorTests(unittest.TestCase):
         regions = [RegionConfig(name="head", x=0, y=0, width=10, height=10)]
         options = RunOptions(
             input_path=Path("in.gif"),
-            regions_path=Path("regions.json"),
             output_dir=Path("out"),
             default_gif_frame_mode="raw",
         )

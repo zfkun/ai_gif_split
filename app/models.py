@@ -41,9 +41,15 @@ class EffectiveRegion:
 
 
 @dataclass(slots=True)
+class ProjectConfig:
+    input_path: Path | None
+    defaults: OutputDefaults
+    regions: list[RegionConfig]
+
+
+@dataclass(slots=True)
 class RunOptions:
     input_path: Path
-    regions_path: Path
     output_dir: Path
     start_frame: int | None = None
     end_frame: int | None = None

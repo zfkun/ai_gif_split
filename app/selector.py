@@ -1,20 +1,24 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image
 
-from app.config import load_config
+from app.config import load_project_configs
+from app.models import OutputDefaults
+from app.validator import validate_defaults
 
 try:
     import tkinter as tk
-    from tkinter import filedialog, messagebox
+    from tkinter import filedialog, messagebox, ttk
 except ModuleNotFoundError as exc:  # pragma: no cover
     tk = None
     filedialog = None
     messagebox = None
+    ttk = None
     TK_IMPORT_ERROR = exc
 else:
     TK_IMPORT_ERROR = None
@@ -39,6 +43,8 @@ SELECTED = "#ffd666"
 ACTIVE = "#ff4d4f"
 DLG_W = 460
 DLG_H = 220
+DEFAULTS_DLG_W = 520
+DEFAULTS_DLG_H = 300
 
 
 @dataclass(slots=True)
@@ -55,6 +61,26 @@ class RegionDraft:
 class HistoryState:
     regions: list[RegionDraft]
     selected: int | None
+
+
+@dataclass(slots=True)
+class ProjectState:
+    input_path: Path
+    output_defaults: dict[str, object]
+    source_image: Image.Image
+    total_frames: int
+    zoom: int
+    scale: float
+    cache: dict[int, tuple[Image.Image, ImageTk.PhotoImage]]
+    preview_image: Image.Image
+    photo: ImageTk.PhotoImage
+    offset_x: float
+    offset_y: float
+    auto_center: bool
+    regions: list[RegionDraft]
+    selected: int | None
+    undo_stack: list[HistoryState]
+    redo_stack: list[HistoryState]
 
 
 class RegionMetadataDialog:
@@ -121,6 +147,89 @@ class RegionMetadataDialog:
         return self.result
 
 
+class ProjectDefaultsDialog:
+    def __init__(self, parent: tk.Tk, defaults: dict[str, object]) -> None:
+        self.parent = parent
+        self.result: dict[str, object] | None = None
+        self.win = tk.Toplevel(parent)
+        self.win.title("Project Defaults")
+        self.win.transient(parent)
+        self.win.resizable(False, False)
+        self.win.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.frame_filename_var = tk.StringVar(value=str(defaults.get("frame_filename", "{frame:06d}")))
+        self.export_gif_var = tk.BooleanVar(value=bool(defaults.get("export_gif", False)))
+        self.gif_name_var = tk.StringVar(value=str(defaults.get("gif_name", "result.gif")))
+        self.gif_frame_mode_var = tk.StringVar(value=str(defaults.get("gif_frame_mode", "composited")))
+
+        box = tk.Frame(self.win, padx=18, pady=16)
+        box.pack(fill=tk.BOTH, expand=True)
+        tk.Label(box, text="Image Format").grid(row=0, column=0, sticky="w")
+        tk.Label(box, text="png", fg="#666666").grid(row=0, column=1, sticky="w", pady=(0, 12))
+
+        tk.Label(box, text="Frame Filename").grid(row=1, column=0, sticky="w")
+        tk.Entry(box, textvariable=self.frame_filename_var, width=36).grid(row=1, column=1, sticky="ew", pady=(0, 12))
+
+        tk.Label(box, text="GIF Name").grid(row=2, column=0, sticky="w")
+        tk.Entry(box, textvariable=self.gif_name_var, width=36).grid(row=2, column=1, sticky="ew", pady=(0, 12))
+
+        tk.Label(box, text="GIF Frame Mode").grid(row=3, column=0, sticky="w")
+        ttk.Combobox(
+            box,
+            textvariable=self.gif_frame_mode_var,
+            values=("composited", "raw"),
+            state="readonly",
+            width=24,
+        ).grid(row=3, column=1, sticky="w", pady=(0, 12))
+
+        tk.Checkbutton(box, text="Export GIF by default", variable=self.export_gif_var).grid(
+            row=4, column=0, columnspan=2, sticky="w", pady=(0, 16)
+        )
+
+        btns = tk.Frame(box)
+        btns.grid(row=5, column=0, columnspan=2, sticky="e")
+        tk.Button(btns, text="Cancel", width=10, command=self.cancel).pack(side=tk.LEFT, padx=(0, 8))
+        tk.Button(btns, text="OK", width=10, command=self.submit).pack(side=tk.LEFT)
+        box.columnconfigure(1, weight=1)
+
+        self.win.bind("<Return>", self.submit)
+        self.win.bind("<Escape>", self.cancel)
+        self.win.update_idletasks()
+        x = parent.winfo_rootx() + (max(parent.winfo_width(), 1) - DEFAULTS_DLG_W) // 2
+        y = parent.winfo_rooty() + (max(parent.winfo_height(), 1) - DEFAULTS_DLG_H) // 2
+        self.win.geometry(f"{DEFAULTS_DLG_W}x{DEFAULTS_DLG_H}+{x}+{y}")
+        self.win.grab_set()
+
+    def submit(self, _event: tk.Event | None = None) -> None:
+        defaults = OutputDefaults(
+            image_format="png",
+            frame_filename=self.frame_filename_var.get().strip(),
+            export_gif=bool(self.export_gif_var.get()),
+            gif_name=self.gif_name_var.get().strip(),
+            gif_frame_mode=self.gif_frame_mode_var.get().strip(),
+        )
+        try:
+            validate_defaults(defaults)
+        except ValueError as exc:
+            messagebox.showerror("Invalid Defaults", str(exc), parent=self.win)
+            return
+        self.result = {
+            "image_format": defaults.image_format,
+            "frame_filename": defaults.frame_filename,
+            "export_gif": defaults.export_gif,
+            "gif_name": defaults.gif_name,
+            "gif_frame_mode": defaults.gif_frame_mode,
+        }
+        self.win.destroy()
+
+    def cancel(self, _event: tk.Event | None = None) -> None:
+        self.result = None
+        self.win.destroy()
+
+    def show(self) -> dict[str, object] | None:
+        self.parent.wait_window(self.win)
+        return self.result
+
+
 def _fit_percent(width: int, height: int, viewport_w: int, viewport_h: int) -> int:
     if width <= 0 or height <= 0:
         return 100
@@ -129,29 +238,14 @@ def _fit_percent(width: int, height: int, viewport_w: int, viewport_h: int) -> i
 
 
 class RegionSelectorApp:
-    def __init__(self, root: tk.Tk, input_path: Path, output_path: Path | None) -> None:
+    def __init__(self, root: tk.Tk, input_paths: list[Path], output_path: Path | None) -> None:
         self.root = root
-        self.input_path = input_path
         self.output_path = output_path
-        self.output_defaults = {
-            "image_format": "png",
-            "frame_filename": "{frame:06d}",
-            "export_gif": False,
-            "gif_name": "result.gif",
-            "gif_frame_mode": "composited",
-        }
-        self.source_image, self.total_frames = self._load_preview(input_path)
-        self.zoom = _fit_percent(self.source_image.width, self.source_image.height, MAX_W, MAX_H)
-        self.scale = self.zoom / 100.0
-        self.cache: dict[int, tuple[Image.Image, ImageTk.PhotoImage]] = {}
-        self.preview_image, self.photo = self._get_preview(self.zoom)
-        self.offset_x = 0.0
-        self.offset_y = 0.0
-        self.auto_center = True
-        self.regions: list[RegionDraft] = []
-        self.selected: int | None = None
-        self.undo_stack: list[HistoryState] = []
-        self.redo_stack: list[HistoryState] = []
+        self.projects = [self._build_project_state(path) for path in input_paths]
+        if not self.projects:
+            raise ValueError("No GIF files were provided.")
+        self.active_project_index = 0
+        self._restore_project_state(self.projects[0])
         self.pending_history: HistoryState | None = None
         self.image_id: int | None = None
         self.current_id: int | None = None
@@ -169,12 +263,15 @@ class RegionSelectorApp:
         self.drag_region_origin: tuple[int, int, int, int] | None = None
         self.pan_start_pointer: tuple[int, int] | None = None
         self.pan_start_offset: tuple[float, float] | None = None
-        self.root.title(f"GIF Region Selector - {input_path.name}")
+        self._load_existing_projects()
+        self._restore_project_state(self.projects[self.active_project_index])
         self._build()
-        self._load_existing_regions()
         self.root.update_idletasks()
         self._center_preview()
+        self._refresh_list()
+        self._refresh_info()
         self._redraw()
+        self._set_title()
 
     @staticmethod
     def _load_preview(path: Path) -> tuple[Image.Image, int]:
@@ -182,29 +279,133 @@ class RegionSelectorApp:
             img.seek(0)
             return img.convert("RGBA").copy(), max(1, getattr(img, "n_frames", 1))
 
-    def _get_preview(self, zoom: int) -> tuple[Image.Image, ImageTk.PhotoImage]:
-        cached = self.cache.get(zoom)
+    @staticmethod
+    def _default_output_defaults() -> dict[str, object]:
+        return {
+            "image_format": "png",
+            "frame_filename": "{frame:06d}",
+            "export_gif": False,
+            "gif_name": "result.gif",
+            "gif_frame_mode": "composited",
+        }
+
+    def _build_project_state(self, input_path: Path) -> ProjectState:
+        source_image, total_frames = self._load_preview(input_path)
+        zoom = _fit_percent(source_image.width, source_image.height, MAX_W, MAX_H)
+        scale = zoom / 100.0
+        cache: dict[int, tuple[Image.Image, ImageTk.PhotoImage]] = {}
+        preview_image, photo = self._create_preview(source_image, cache, zoom)
+        return ProjectState(
+            input_path=input_path,
+            output_defaults=self._default_output_defaults(),
+            source_image=source_image,
+            total_frames=total_frames,
+            zoom=zoom,
+            scale=scale,
+            cache=cache,
+            preview_image=preview_image,
+            photo=photo,
+            offset_x=0.0,
+            offset_y=0.0,
+            auto_center=True,
+            regions=[],
+            selected=None,
+            undo_stack=[],
+            redo_stack=[],
+        )
+
+    @staticmethod
+    def _create_preview(
+        source_image: Image.Image,
+        cache: dict[int, tuple[Image.Image, ImageTk.PhotoImage]],
+        zoom: int,
+    ) -> tuple[Image.Image, ImageTk.PhotoImage]:
+        cached = cache.get(zoom)
         if cached is not None:
             return cached
         scale = zoom / 100.0
         if scale == 1.0:
-            image = self.source_image
+            image = source_image
         else:
-            image = self.source_image.resize(
-                (max(1, int(round(self.source_image.width * scale))), max(1, int(round(self.source_image.height * scale)))),
+            image = source_image.resize(
+                (
+                    max(1, int(round(source_image.width * scale))),
+                    max(1, int(round(source_image.height * scale))),
+                ),
                 RESAMPLE,
             )
         photo = ImageTk.PhotoImage(image)
-        self.cache[zoom] = (image, photo)
+        cache[zoom] = (image, photo)
         return image, photo
 
+    def _store_project_state(self, index: int) -> None:
+        project = self.projects[index]
+        project.output_defaults = dict(self.output_defaults)
+        project.zoom = self.zoom
+        project.scale = self.scale
+        project.cache = self.cache
+        project.preview_image = self.preview_image
+        project.photo = self.photo
+        project.offset_x = self.offset_x
+        project.offset_y = self.offset_y
+        project.auto_center = self.auto_center
+        project.regions = [RegionDraft(r.name, r.x, r.y, r.width, r.height, r.frame_count) for r in self.regions]
+        project.selected = self.selected
+        project.undo_stack = list(self.undo_stack)
+        project.redo_stack = list(self.redo_stack)
+
+    def _restore_project_state(self, project: ProjectState) -> None:
+        self.input_path = project.input_path
+        self.output_defaults = dict(project.output_defaults)
+        self.source_image = project.source_image
+        self.total_frames = project.total_frames
+        self.zoom = project.zoom
+        self.scale = project.scale
+        self.cache = project.cache
+        self.preview_image = project.preview_image
+        self.photo = project.photo
+        self.offset_x = project.offset_x
+        self.offset_y = project.offset_y
+        self.auto_center = project.auto_center
+        self.regions = [RegionDraft(r.name, r.x, r.y, r.width, r.height, r.frame_count) for r in project.regions]
+        self.selected = project.selected
+        self.undo_stack = list(project.undo_stack)
+        self.redo_stack = list(project.redo_stack)
+
+    def _set_title(self) -> None:
+        self.root.title(
+            f"GIF Region Selector - {self.input_path.name} ({self.active_project_index + 1}/{len(self.projects)})"
+        )
+
+    def _get_preview(self, zoom: int) -> tuple[Image.Image, ImageTk.PhotoImage]:
+        return self._create_preview(self.source_image, self.cache, zoom)
+
     def _build(self) -> None:
+        self.notebook = ttk.Notebook(self.root)
+        self.tab_frames: list[tk.Frame] = []
+        for project in self.projects:
+            frame = tk.Frame(self.notebook)
+            self.notebook.add(frame, text="")
+            self.tab_frames.append(frame)
+        self.notebook.pack(fill=tk.X, padx=8, pady=(8, 0))
+        self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_change)
+        self.notebook.select(self.active_project_index)
+        self._refresh_tab_titles()
+
         wrap = tk.Frame(self.root)
         wrap.pack(fill=tk.BOTH, expand=True)
         side = tk.Frame(wrap, padx=8, pady=8)
         side.pack(side=tk.RIGHT, fill=tk.Y)
+        self.project_info = tk.Label(side, justify=tk.LEFT, anchor="w")
+        self.project_info.pack(fill=tk.X)
         self.info = tk.Label(side, justify=tk.LEFT, anchor="w")
-        self.info.pack(fill=tk.X)
+        self.info.pack(fill=tk.X, pady=(8, 0))
+        project_nav = tk.Frame(side)
+        project_nav.pack(fill=tk.X, pady=(12, 0))
+        tk.Button(project_nav, text="Prev Tab", command=self.prev_tab).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
+        tk.Button(project_nav, text="Next Tab", command=self.next_tab).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 0))
+        tk.Button(side, text="Project Defaults", command=self.edit_project_defaults).pack(fill=tk.X, pady=(8, 0))
+        tk.Button(side, text="Remove Current Tab", command=self.remove_current_project).pack(fill=tk.X, pady=(8, 0))
         tk.Label(side, text="Regions").pack(anchor="w", pady=(12, 4))
         self.listbox = tk.Listbox(side, width=42, height=20, takefocus=0)
         self.listbox.pack(fill=tk.BOTH, expand=True)
@@ -256,39 +457,146 @@ class RegionSelectorApp:
         self.root.bind("<Escape>", lambda e: self._cancel_active_operation())
         self.root.focus_set()
 
-    def _load_existing_regions(self) -> None:
+    def _resolve_saved_input(self, candidate: Path) -> Path:
+        if candidate.is_absolute() or self.output_path is None:
+            return candidate
+        return (self.output_path.parent / candidate).resolve()
+
+    def _load_existing_projects(self) -> None:
         if self.output_path is None or not self.output_path.exists():
             return
 
-        defaults, regions = load_config(self.output_path)
-        self.output_defaults = {
-            "image_format": defaults.image_format,
-            "frame_filename": defaults.frame_filename,
-            "export_gif": defaults.export_gif,
-            "gif_name": defaults.gif_name,
-            "gif_frame_mode": defaults.gif_frame_mode,
-        }
-        self.regions = []
-        for region in regions:
-            frame_count = self.total_frames if region.frame_count is None else max(1, min(region.frame_count, self.total_frames))
-            x = max(0, min(region.x, self.source_image.width - 1))
-            y = max(0, min(region.y, self.source_image.height - 1))
-            width = max(1, min(region.width, self.source_image.width - x))
-            height = max(1, min(region.height, self.source_image.height - y))
-            self.regions.append(
-                RegionDraft(
-                    name=region.name,
-                    x=x,
-                    y=y,
-                    width=width,
-                    height=height,
-                    frame_count=frame_count,
-                )
-            )
+        saved_projects = load_project_configs(self.output_path)
+        by_input: dict[Path, object] = {}
+        for item in saved_projects:
+            if item.input_path is None:
+                continue
+            by_input[self._resolve_saved_input(Path(item.input_path))] = item
 
-        self.selected = 0 if self.regions else None
+        for project in self.projects:
+            saved = by_input.get(project.input_path.resolve())
+            if saved is None:
+                continue
+            project.output_defaults = {
+                "image_format": saved.defaults.image_format,
+                "frame_filename": saved.defaults.frame_filename,
+                "export_gif": saved.defaults.export_gif,
+                "gif_name": saved.defaults.gif_name,
+                "gif_frame_mode": saved.defaults.gif_frame_mode,
+            }
+            project.regions = []
+            for region in saved.regions:
+                frame_count = project.total_frames if region.frame_count is None else max(1, min(region.frame_count, project.total_frames))
+                x = max(0, min(region.x, project.source_image.width - 1))
+                y = max(0, min(region.y, project.source_image.height - 1))
+                width = max(1, min(region.width, project.source_image.width - x))
+                height = max(1, min(region.height, project.source_image.height - y))
+                project.regions.append(
+                    RegionDraft(
+                        name=region.name,
+                        x=x,
+                        y=y,
+                        width=width,
+                        height=height,
+                        frame_count=frame_count,
+                    )
+                )
+            project.selected = 0 if project.regions else None
+
+    def _on_tab_change(self, _event: tk.Event) -> None:
+        next_index = int(self.notebook.index(self.notebook.select()))
+        if next_index == self.active_project_index:
+            return
+        self._store_project_state(self.active_project_index)
+        self.pending_history = None
+        self.drag_mode = None
+        self.current_region = None
+        self.drag_start_source = None
+        self.drag_region_index = None
+        self.drag_region_anchor = None
+        self.drag_resize_handle = None
+        self.drag_region_origin = None
+        self.pan_start_pointer = None
+        self.pan_start_offset = None
+        self.active_project_index = next_index
+        self._restore_project_state(self.projects[next_index])
+        if self.auto_center:
+            self._center_preview()
+        self._delete_current()
         self._refresh_list()
-        self._redraw_regions()
+        self._refresh_info()
+        self._refresh_tab_titles()
+        self._redraw()
+        self._set_title()
+
+    def _refresh_tab_titles(self) -> None:
+        if not hasattr(self, "notebook"):
+            return
+        for index, project in enumerate(self.projects):
+            region_count = len(self.regions) if index == self.active_project_index else len(project.regions)
+            suffix = " (empty)" if region_count == 0 else f" [{region_count}]"
+            self.notebook.tab(index, text=f"{project.input_path.name}{suffix}")
+
+    def _refresh_project_info(self) -> None:
+        empty_count = sum(1 for project in self.projects if not project.regions)
+        self.project_info.configure(
+            text=(
+                f"Project: {self.active_project_index + 1} / {len(self.projects)}\n"
+                f"Total Projects: {len(self.projects)}\n"
+                f"Empty Projects: {empty_count}\n"
+                f"Defaults: {self.output_defaults['frame_filename']} | "
+                f"GIF={'on' if self.output_defaults['export_gif'] else 'off'} | "
+                f"Mode={self.output_defaults['gif_frame_mode']}"
+            )
+        )
+
+    def _switch_tab(self, index: int) -> None:
+        if index < 0 or index >= len(self.projects):
+            return
+        self.notebook.select(index)
+
+    def prev_tab(self) -> None:
+        if self.active_project_index > 0:
+            self._switch_tab(self.active_project_index - 1)
+
+    def next_tab(self) -> None:
+        if self.active_project_index < len(self.projects) - 1:
+            self._switch_tab(self.active_project_index + 1)
+
+    def remove_current_project(self) -> None:
+        if len(self.projects) == 1:
+            messagebox.showwarning("Cannot Remove", "At least one project tab must remain open.")
+            return
+        project = self.projects[self.active_project_index]
+        if not messagebox.askyesno(
+            "Remove Project",
+            f"Remove current project tab?\n\n{project.input_path.name}",
+            parent=self.root,
+        ):
+            return
+        current_index = self.active_project_index
+        self.projects.pop(current_index)
+        self.tab_frames.pop(current_index)
+        self.notebook.forget(current_index)
+        next_index = min(current_index, len(self.projects) - 1)
+        self.active_project_index = next_index
+        self._restore_project_state(self.projects[next_index])
+        if self.auto_center:
+            self._center_preview()
+        self._delete_current()
+        self._refresh_list()
+        self._refresh_info()
+        self._refresh_tab_titles()
+        self._redraw()
+        self._set_title()
+        self.notebook.select(next_index)
+
+    def edit_project_defaults(self) -> None:
+        result = ProjectDefaultsDialog(self.root, self.output_defaults).show()
+        if result is None:
+            return
+        self.output_defaults = result
+        self.projects[self.active_project_index].output_defaults = dict(result)
         self._refresh_info()
 
     def _bind_edit_keys(self, widget: tk.Misc) -> None:
@@ -500,9 +808,6 @@ class RegionSelectorApp:
         self._set_zoom(self._fit_zoom_percent(), False)
 
     def save_config(self) -> None:
-        if not self.regions:
-            messagebox.showwarning("No Regions", "Create at least one region before saving.")
-            return
         target = self.output_path
         if target is None:
             chosen = filedialog.asksaveasfilename(
@@ -514,19 +819,54 @@ class RegionSelectorApp:
             if not chosen:
                 return
             target = Path(chosen)
-        payload = {
-            "version": 1,
-            "defaults": self.output_defaults,
-            "regions": [
-                {"name": r.name, "x": r.x, "y": r.y, "width": r.width, "height": r.height, "frame_count": r.frame_count}
-                for r in self.regions
-            ],
-        }
+        self.output_path = target
+        self._store_project_state(self.active_project_index)
+        if not any(project.regions for project in self.projects):
+            messagebox.showwarning("No Regions", "Create at least one region before saving.")
+            return
+        empty_projects = [project.input_path.name for project in self.projects if not project.regions]
+        if empty_projects:
+            names = "\n".join(f"- {name}" for name in empty_projects)
+            if not messagebox.askyesno(
+                "Empty Projects",
+                "Some project tabs have no regions and will be saved as empty entries.\n\n"
+                f"{names}\n\nContinue saving?",
+                parent=self.root,
+            ):
+                return
+        payload = []
+        for project in self.projects:
+            payload.append(
+                {
+                    "input": self._serialize_input_path(project.input_path, target.parent),
+                    "version": 1,
+                    "defaults": project.output_defaults,
+                    "regions": [
+                        {
+                            "name": region.name,
+                            "x": region.x,
+                            "y": region.y,
+                            "width": region.width,
+                            "height": region.height,
+                            "frame_count": region.frame_count,
+                        }
+                        for region in project.regions
+                    ],
+                }
+            )
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         messagebox.showinfo("Saved", f"Config saved to:\n{target}")
 
+    @staticmethod
+    def _serialize_input_path(input_path: Path, base_dir: Path) -> str:
+        try:
+            return os.path.relpath(input_path.resolve(), base_dir.resolve())
+        except ValueError:
+            return str(input_path.resolve())
+
     def _refresh_info(self) -> None:
+        self._refresh_project_info()
         self.info.configure(
             text=(
                 f"Source: {self.input_path.name}\n"
@@ -736,6 +1076,7 @@ class RegionSelectorApp:
                 self.listbox.selection_set(idx)
                 self.listbox.activate(idx)
                 self.listbox.see(idx)
+        self._refresh_tab_titles()
 
     def _update_cursor(self, event_x: int | None = None, event_y: int | None = None) -> None:
         if self.space or self.drag_mode in {"pan", "move"}:
@@ -979,10 +1320,33 @@ def ensure_selector_dependencies() -> None:
         raise RuntimeError("The region selector requires PIL.ImageTk and a working Tk installation.") from IMAGETK_IMPORT_ERROR
 
 
-def run_selector(input_path: Path, output_path: Path | None = None) -> int:
-    if not input_path.exists():
-        raise ValueError(f"Input GIF does not exist: {input_path}")
+def _expand_input_paths(input_paths: list[Path]) -> list[Path]:
+    results: list[Path] = []
+    seen: set[Path] = set()
+    for raw_path in input_paths:
+        if not raw_path.exists():
+            raise ValueError(f"Input path does not exist: {raw_path}")
+        candidates: list[Path]
+        if raw_path.is_dir():
+            candidates = sorted(path for path in raw_path.iterdir() if path.is_file() and path.suffix.lower() == ".gif")
+        else:
+            candidates = [raw_path]
+        for candidate in candidates:
+            if candidate.suffix.lower() != ".gif":
+                raise ValueError(f"Only GIF files are supported in selector input: {candidate}")
+            resolved = candidate.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            results.append(resolved)
+    if not results:
+        raise ValueError("No GIF files were found in the provided input paths.")
+    return results
+
+
+def run_selector(input_paths: list[Path], output_path: Path | None = None) -> int:
+    expanded = _expand_input_paths(input_paths)
     root = create_root()
-    RegionSelectorApp(root, input_path, output_path)
+    RegionSelectorApp(root, expanded, output_path)
     root.mainloop()
     return 0

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.config import load_config
+from app.config import load_config, load_project_configs
 
 
 class LoadConfigTests(unittest.TestCase):
@@ -46,6 +46,24 @@ class LoadConfigTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_config(path)
+
+    def test_load_project_configs_allows_empty_regions(self) -> None:
+        payload = [
+            {
+                "input": "./demo.gif",
+                "version": 1,
+                "defaults": {},
+                "regions": [],
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "projects.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            projects = load_project_configs(path)
+
+        self.assertEqual(len(projects), 1)
+        self.assertEqual(projects[0].input_path, Path("./demo.gif"))
+        self.assertEqual(projects[0].regions, [])
 
 
 if __name__ == "__main__":

@@ -8,16 +8,9 @@ from app.models import RunOptions
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Split a GIF into per-region frame directories, with optional GIF export."
+        description="Process one or more GIF projects from a config file."
     )
-    parser.add_argument("--input", required=True, type=Path, dest="input_path", help="Source GIF path.")
-    parser.add_argument(
-        "--regions",
-        required=True,
-        type=Path,
-        dest="regions_path",
-        help="Path to the regions.json config file.",
-    )
+    parser.add_argument("--input", required=True, type=Path, dest="input_path", help="Path to the project config JSON.")
     parser.add_argument(
         "--output",
         required=True,
@@ -63,7 +56,6 @@ def parse_args(argv: list[str] | None = None) -> RunOptions:
     args = build_parser().parse_args(argv)
     return RunOptions(
         input_path=args.input_path,
-        regions_path=args.regions_path,
         output_dir=args.output_dir,
         start_frame=args.start_frame,
         end_frame=args.end_frame,
