@@ -404,6 +404,10 @@ class RegionSelectorApp:
         project_nav.pack(fill=tk.X, pady=(12, 0))
         tk.Button(project_nav, text="Prev Tab", command=self.prev_tab).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
         tk.Button(project_nav, text="Next Tab", command=self.next_tab).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 0))
+        project_order = tk.Frame(side)
+        project_order.pack(fill=tk.X, pady=(8, 0))
+        tk.Button(project_order, text="Move Left", command=self.move_current_project_left).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
+        tk.Button(project_order, text="Move Right", command=self.move_current_project_right).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 0))
         project_add = tk.Frame(side)
         project_add.pack(fill=tk.X, pady=(8, 0))
         tk.Button(project_add, text="Add GIFs", command=self.add_gifs).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
@@ -571,6 +575,29 @@ class RegionSelectorApp:
     def next_tab(self) -> None:
         if self.active_project_index < len(self.projects) - 1:
             self._switch_tab(self.active_project_index + 1)
+
+    def move_current_project_left(self) -> None:
+        self._move_current_project(-1)
+
+    def move_current_project_right(self) -> None:
+        self._move_current_project(1)
+
+    def _move_current_project(self, direction: int) -> None:
+        current_index = self.active_project_index
+        new_index = current_index + direction
+        if new_index < 0 or new_index >= len(self.projects):
+            return
+        self._store_project_state(current_index)
+        self.projects[current_index], self.projects[new_index] = self.projects[new_index], self.projects[current_index]
+        self.tab_frames[current_index], self.tab_frames[new_index] = self.tab_frames[new_index], self.tab_frames[current_index]
+        self.notebook.insert(new_index, self.tab_frames[new_index])
+        self.active_project_index = new_index
+        self._restore_project_state(self.projects[new_index])
+        self._refresh_tab_titles()
+        self._refresh_info()
+        self._redraw()
+        self._set_title()
+        self.notebook.select(new_index)
 
     def add_gifs(self) -> None:
         chosen = filedialog.askopenfilenames(
