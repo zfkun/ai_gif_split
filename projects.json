@@ -1,5 +1,239 @@
 [
   {
+    "input": "tmp\\3Bn0Bs.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\8DCgqZ.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Bear.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Boompuff.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Chaman_03.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\CsL4CE.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\EqWzJE.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Gnoll_03.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Gnome.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Harpon Fish.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": [
+      {
+        "name": "Idle",
+        "x": 451,
+        "y": 57,
+        "width": 104,
+        "height": 95,
+        "frame_count": 24
+      },
+      {
+        "name": "Run",
+        "x": 599,
+        "y": 56,
+        "width": 116,
+        "height": 102,
+        "frame_count": 24
+      },
+      {
+        "name": "Attack",
+        "x": 739,
+        "y": 24,
+        "width": 414,
+        "height": 142,
+        "frame_count": 24
+      },
+      {
+        "name": "Icon",
+        "x": 303,
+        "y": 42,
+        "width": 140,
+        "height": 148,
+        "frame_count": 1
+      }
+    ]
+  },
+  {
+    "input": "tmp\\Lizard_2.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Minotaur.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Paddle Fish.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": [
+      {
+        "name": "Idle",
+        "x": 531,
+        "y": 67,
+        "width": 120,
+        "height": 89,
+        "frame_count": 8
+      },
+      {
+        "name": "Run",
+        "x": 720,
+        "y": 72,
+        "width": 126,
+        "height": 85,
+        "frame_count": 6
+      },
+      {
+        "name": "Attack",
+        "x": 898,
+        "y": 28,
+        "width": 163,
+        "height": 133,
+        "frame_count": 8
+      },
+      {
+        "name": "Icon",
+        "x": 337,
+        "y": 48,
+        "width": 183,
+        "height": 138,
+        "frame_count": 1
+      }
+    ]
+  },
+  {
+    "input": "tmp\\Panda_02.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
     "input": "tmp\\Skull.gif",
     "version": 1,
     "defaults": {
@@ -53,7 +287,43 @@
     ]
   },
   {
-    "input": "tmp\\Paddle Fish.gif",
+    "input": "tmp\\Snake.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Spear Goblin.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Spider.gif",
+    "version": 1,
+    "defaults": {
+      "image_format": "png",
+      "frame_filename": "{frame:06d}",
+      "export_gif": false,
+      "gif_name": "result.gif",
+      "gif_frame_mode": "composited"
+    },
+    "regions": []
+  },
+  {
+    "input": "tmp\\Thieve.gif",
     "version": 1,
     "defaults": {
       "image_format": "png",
@@ -65,35 +335,27 @@
     "regions": [
       {
         "name": "Idle",
-        "x": 531,
+        "x": 523,
         "y": 67,
-        "width": 120,
-        "height": 89,
-        "frame_count": 8
-      },
-      {
-        "name": "Run",
-        "x": 720,
-        "y": 72,
-        "width": 126,
-        "height": 85,
+        "width": 109,
+        "height": 97,
         "frame_count": 6
       },
       {
-        "name": "Attack",
-        "x": 898,
-        "y": 28,
-        "width": 163,
-        "height": 133,
-        "frame_count": 8
+        "name": "Run",
+        "x": 725,
+        "y": 72,
+        "width": 109,
+        "height": 96,
+        "frame_count": 13
       },
       {
-        "name": "Icon",
-        "x": 337,
-        "y": 48,
-        "width": 183,
-        "height": 138,
-        "frame_count": 1
+        "name": "Attack",
+        "x": 892,
+        "y": 36,
+        "width": 200,
+        "height": 129,
+        "frame_count": 6
       }
     ]
   },
@@ -151,7 +413,7 @@
     ]
   },
   {
-    "input": "tmp\\Harpon Fish.gif",
+    "input": "tmp\\Turtle.gif",
     "version": 1,
     "defaults": {
       "image_format": "png",
@@ -160,39 +422,6 @@
       "gif_name": "result.gif",
       "gif_frame_mode": "composited"
     },
-    "regions": [
-      {
-        "name": "Idle",
-        "x": 451,
-        "y": 57,
-        "width": 104,
-        "height": 95,
-        "frame_count": 24
-      },
-      {
-        "name": "Run",
-        "x": 599,
-        "y": 56,
-        "width": 116,
-        "height": 102,
-        "frame_count": 24
-      },
-      {
-        "name": "Attack",
-        "x": 739,
-        "y": 24,
-        "width": 414,
-        "height": 142,
-        "frame_count": 24
-      },
-      {
-        "name": "Icon",
-        "x": 303,
-        "y": 42,
-        "width": 140,
-        "height": 148,
-        "frame_count": 1
-      }
-    ]
+    "regions": []
   }
 ]

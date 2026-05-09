@@ -67,6 +67,7 @@ The selector uses tabs for multi-project editing:
 - `Prev Tab`, `Next Tab`, and `Remove Current Tab` help manage multi-project sessions
 - `Move Left` and `Move Right` reorder project tabs, and the saved JSON keeps that order
 - `Add GIFs` and `Add Folder` let you append more inputs without restarting the selector
+- `Export Tabs` can export the current tab, all tabs, or a custom tab subset into a new project config JSON
 - Saving warns when some tabs are still empty and asks for confirmation
 - `Project Defaults` lets each tab edit its own `frame_filename`, `export_gif`, `gif_name`, and `gif_frame_mode`
 - Dirty tabs are marked with `*`, and the window title also shows when the session has unsaved changes

@@ -45,6 +45,8 @@ DLG_W = 460
 DLG_H = 220
 DEFAULTS_DLG_W = 520
 DEFAULTS_DLG_H = 300
+EXPORT_DLG_W = 560
+EXPORT_DLG_H = 420
 
 
 @dataclass(slots=True)
@@ -227,6 +229,109 @@ class ProjectDefaultsDialog:
         self.win.destroy()
 
     def show(self) -> dict[str, object] | None:
+        self.parent.wait_window(self.win)
+        return self.result
+
+
+class ProjectExportDialog:
+    def __init__(self, parent: tk.Tk, project_names: list[str], current_index: int) -> None:
+        self.parent = parent
+        self.project_names = project_names
+        self.current_index = current_index
+        self.result: list[int] | None = None
+        self.scope_var = tk.StringVar(value="current")
+        self.checked_vars = [tk.BooleanVar(value=index == current_index) for index in range(len(project_names))]
+        self.checkbuttons: list[tk.Checkbutton] = []
+
+        self.win = tk.Toplevel(parent)
+        self.win.title("Export Tabs")
+        self.win.transient(parent)
+        self.win.resizable(False, False)
+        self.win.protocol("WM_DELETE_WINDOW", self.cancel)
+
+        box = tk.Frame(self.win, padx=18, pady=16)
+        box.pack(fill=tk.BOTH, expand=True)
+        tk.Label(box, text="Export Scope").pack(anchor="w")
+        tk.Radiobutton(box, text="Current Tab", variable=self.scope_var, value="current", command=self._apply_scope).pack(anchor="w", pady=(6, 0))
+        tk.Radiobutton(box, text="All Tabs", variable=self.scope_var, value="all", command=self._apply_scope).pack(anchor="w", pady=(4, 0))
+        tk.Radiobutton(box, text="Custom Selection", variable=self.scope_var, value="custom", command=self._apply_scope).pack(anchor="w", pady=(4, 10))
+
+        self.list_frame = tk.LabelFrame(box, text="Projects", padx=10, pady=8)
+        self.list_frame.pack(fill=tk.BOTH, expand=True)
+        self.list_canvas = tk.Canvas(self.list_frame, highlightthickness=0, borderwidth=0, height=180)
+        self.list_scrollbar = tk.Scrollbar(self.list_frame, orient=tk.VERTICAL, command=self.list_canvas.yview)
+        self.list_canvas.configure(yscrollcommand=self.list_scrollbar.set)
+        self.list_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.list_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.list_inner = tk.Frame(self.list_canvas)
+        self.list_window = self.list_canvas.create_window((0, 0), window=self.list_inner, anchor="nw")
+        self.list_inner.bind("<Configure>", self._on_list_inner_configure)
+        self.list_canvas.bind("<Configure>", self._on_list_canvas_configure)
+        self.list_canvas.bind("<MouseWheel>", self._on_list_wheel)
+        self.list_canvas.bind("<Button-4>", self._on_list_wheel)
+        self.list_canvas.bind("<Button-5>", self._on_list_wheel)
+        for index, name in enumerate(project_names):
+            button = tk.Checkbutton(self.list_inner, text=name, variable=self.checked_vars[index], anchor="w")
+            button.pack(anchor="w", fill=tk.X)
+            button.bind("<MouseWheel>", self._on_list_wheel)
+            button.bind("<Button-4>", self._on_list_wheel)
+            button.bind("<Button-5>", self._on_list_wheel)
+            self.checkbuttons.append(button)
+
+        btns = tk.Frame(box)
+        btns.pack(fill=tk.X, pady=(14, 0))
+        tk.Button(btns, text="Cancel", width=10, command=self.cancel).pack(side=tk.RIGHT)
+        tk.Button(btns, text="Export", width=10, command=self.submit).pack(side=tk.RIGHT, padx=(0, 8))
+
+        self.win.bind("<Return>", self.submit)
+        self.win.bind("<Escape>", self.cancel)
+        self.win.update_idletasks()
+        x = parent.winfo_rootx() + (max(parent.winfo_width(), 1) - EXPORT_DLG_W) // 2
+        y = parent.winfo_rooty() + (max(parent.winfo_height(), 1) - EXPORT_DLG_H) // 2
+        self.win.geometry(f"{EXPORT_DLG_W}x{EXPORT_DLG_H}+{x}+{y}")
+        self.win.grab_set()
+        self._apply_scope()
+
+    def _on_list_inner_configure(self, _event: tk.Event | None = None) -> None:
+        self.list_canvas.configure(scrollregion=self.list_canvas.bbox("all"))
+
+    def _on_list_canvas_configure(self, event: tk.Event) -> None:
+        self.list_canvas.itemconfigure(self.list_window, width=event.width)
+
+    def _on_list_wheel(self, event: tk.Event) -> str:
+        if hasattr(event, "delta") and event.delta:
+            step = -1 if event.delta > 0 else 1
+        else:
+            num = getattr(event, "num", None)
+            step = -1 if num == 4 else 1
+        self.list_canvas.yview_scroll(step, "units")
+        return "break"
+
+    def _apply_scope(self) -> None:
+        scope = self.scope_var.get()
+        custom = scope == "custom"
+        for index, var in enumerate(self.checked_vars):
+            if scope == "current":
+                var.set(index == self.current_index)
+            elif scope == "all":
+                var.set(True)
+        state = tk.NORMAL if custom else tk.DISABLED
+        for button in self.checkbuttons:
+            button.configure(state=state)
+
+    def submit(self, _event: tk.Event | None = None) -> None:
+        selected = [index for index, var in enumerate(self.checked_vars) if var.get()]
+        if not selected:
+            messagebox.showerror("No Tabs Selected", "Select at least one tab to export.", parent=self.win)
+            return
+        self.result = selected
+        self.win.destroy()
+
+    def cancel(self, _event: tk.Event | None = None) -> None:
+        self.result = None
+        self.win.destroy()
+
+    def show(self) -> list[int] | None:
         self.parent.wait_window(self.win)
         return self.result
 
@@ -445,13 +550,21 @@ class RegionSelectorApp:
         tk.Button(side, text="Project Defaults", command=self.edit_project_defaults).pack(fill=tk.X, pady=(8, 0))
         tk.Button(side, text="Remove Current Tab", command=self.remove_current_project).pack(fill=tk.X, pady=(8, 0))
         tk.Label(side, text="Regions").pack(anchor="w", pady=(12, 4))
-        self.listbox = tk.Listbox(side, width=42, height=20, takefocus=0)
-        self.listbox.pack(fill=tk.BOTH, expand=True)
-        tk.Button(side, text="Edit Selected", command=self.edit_selected_region).pack(fill=tk.X, pady=(8, 0))
-        tk.Button(side, text="Delete Selected", command=self.delete_selected_region).pack(fill=tk.X, pady=(8, 0))
-        tk.Button(side, text="Clear All", command=self.clear_regions).pack(fill=tk.X, pady=(6, 0))
-        tk.Button(side, text="Center View", command=self.center_view).pack(fill=tk.X, pady=(6, 0))
-        tk.Button(side, text="Save Config", command=self.save_config).pack(fill=tk.X, pady=(18, 0))
+        list_wrap = tk.Frame(side)
+        list_wrap.pack(fill=tk.BOTH, expand=True)
+        self.listbox = tk.Listbox(list_wrap, width=42, height=8, takefocus=0)
+        self.listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.list_scrollbar = tk.Scrollbar(list_wrap, orient=tk.VERTICAL, command=self.listbox.yview)
+        self.list_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.listbox.configure(yscrollcommand=self.list_scrollbar.set)
+        action_wrap = tk.Frame(side)
+        action_wrap.pack(fill=tk.X, pady=(8, 0))
+        tk.Button(action_wrap, text="Edit Selected", command=self.edit_selected_region).pack(fill=tk.X)
+        tk.Button(action_wrap, text="Delete Selected", command=self.delete_selected_region).pack(fill=tk.X, pady=(8, 0))
+        tk.Button(action_wrap, text="Clear All", command=self.clear_regions).pack(fill=tk.X, pady=(6, 0))
+        tk.Button(action_wrap, text="Center View", command=self.center_view).pack(fill=tk.X, pady=(6, 0))
+        tk.Button(action_wrap, text="Export Tabs", command=self.export_tabs).pack(fill=tk.X, pady=(6, 0))
+        tk.Button(action_wrap, text="Save Config", command=self.save_config).pack(fill=tk.X, pady=(18, 0))
 
         canvas_wrap = tk.Frame(wrap, padx=8, pady=8)
         canvas_wrap.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -994,6 +1107,47 @@ class RegionSelectorApp:
         target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         self._clear_saved_state()
         messagebox.showinfo("Saved", f"Config saved to:\n{target}")
+
+    def export_tabs(self) -> None:
+        self._store_project_state(self.active_project_index)
+        selected_indexes = ProjectExportDialog(
+            self.root,
+            [project.input_path.name for project in self.projects],
+            self.active_project_index,
+        ).show()
+        if selected_indexes is None:
+            return
+        chosen = filedialog.asksaveasfilename(
+            title="Export selected tabs",
+            defaultextension=".json",
+            filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
+            initialfile="projects.export.json",
+        )
+        if not chosen:
+            return
+        target = Path(chosen)
+        payload = [
+            {
+                "input": self._serialize_input_path(self.projects[index].input_path, target.parent),
+                "version": 1,
+                "defaults": self.projects[index].output_defaults,
+                "regions": [
+                    {
+                        "name": region.name,
+                        "x": region.x,
+                        "y": region.y,
+                        "width": region.width,
+                        "height": region.height,
+                        "frame_count": region.frame_count,
+                    }
+                    for region in self.projects[index].regions
+                ],
+            }
+            for index in selected_indexes
+        ]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        messagebox.showinfo("Exported", f"Exported {len(selected_indexes)} tab(s) to:\n{target}")
 
     @staticmethod
     def _serialize_input_path(input_path: Path, base_dir: Path) -> str:
